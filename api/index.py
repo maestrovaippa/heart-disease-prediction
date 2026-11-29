@@ -53,8 +53,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/predict")
-def predict(p: Patient):
+def run_prediction(p: Patient):
     prob = float(model.predict_proba(to_features(p))[0][1])
     label = int(prob >= 0.5)
     return {
@@ -62,6 +61,19 @@ def predict(p: Patient):
         "result": "Heart disease likely" if label == 1 else "Heart disease unlikely",
         "probability": round(prob, 3),
     }
+
+
+# Vercel may pass the original path (/predict) or the rewrite target (/api/index),
+# so the prediction is available on both. The catch-all routes at the bottom make
+# sure the page and the prediction are found whatever path arrives.
+@app.post("/predict")
+def predict(p: Patient):
+    return run_prediction(p)
+
+
+@app.post("/api/index")
+def predict_alt(p: Patient):
+    return run_prediction(p)
 
 
 PAGE = """<!DOCTYPE html>
@@ -139,4 +151,14 @@ PAGE = """<!DOCTYPE html>
 
 @app.get("/", response_class=HTMLResponse)
 def home():
+    return PAGE
+
+
+@app.post("/{full_path:path}")
+def predict_any(full_path: str, p: Patient):
+    return run_prediction(p)
+
+
+@app.get("/{full_path:path}", response_class=HTMLResponse)
+def page_any(full_path: str):
     return PAGE
