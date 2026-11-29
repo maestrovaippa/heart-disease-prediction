@@ -1,0 +1,7 @@
+Model,Accuracy,Precision,Recall,F1,AUC,CV_accuracy
+Baseline (majority class),0.53,0.53,1.0,0.6928,0.5,0.532
+Logistic Regression,0.55,0.5556,0.7547,0.64,0.5046,0.522
+KNN,0.5,0.5273,0.5472,0.537,0.4769,0.484
+Decision Tree,0.53,0.5333,0.9057,0.6713,0.4942,0.494
+SVM,0.58,0.5932,0.6604,0.625,0.5857,0.528
+Random Forest,0.53,0.5517,0.6038,0.5766,0.558,0.49
