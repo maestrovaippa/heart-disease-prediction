@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI(title="Heart Disease Risk Demo")
 
-# The model file sits next to this script, inside the api/ folder
+# The saved model sits next to this file (top level of the project)
 MODEL_PATH = Path(__file__).parent / "heart_model_vercel.joblib"
 model = joblib.load(MODEL_PATH)
 
@@ -48,12 +48,7 @@ def to_features(p: Patient) -> np.ndarray:
     ]], dtype=float)
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-def run_prediction(p: Patient):
+def run_prediction(p: Patient) -> dict:
     prob = float(model.predict_proba(to_features(p))[0][1])
     label = int(prob >= 0.5)
     return {
@@ -61,19 +56,6 @@ def run_prediction(p: Patient):
         "result": "Heart disease likely" if label == 1 else "Heart disease unlikely",
         "probability": round(prob, 3),
     }
-
-
-# Vercel may pass the original path (/predict) or the rewrite target (/api/index),
-# so the prediction is available on both. The catch-all routes at the bottom make
-# sure the page and the prediction are found whatever path arrives.
-@app.post("/predict")
-def predict(p: Patient):
-    return run_prediction(p)
-
-
-@app.post("/api/index")
-def predict_alt(p: Patient):
-    return run_prediction(p)
 
 
 PAGE = """<!DOCTYPE html>
@@ -139,7 +121,7 @@ PAGE = """<!DOCTYPE html>
       const r = await fetch("/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
       if (!r.ok) throw new Error("Check that every value is inside its range.");
       const j = await r.json();
-      out.innerHTML = "<b>" + j.result + "</b><br>Estimated probability of heart disease: " + Math.round(j.probability * 100) + "%<br><small>The model\\u2019s own estimate, not a diagnosis.</small>";
+      out.innerHTML = "<b>" + j.result + "</b><br>Estimated probability of heart disease: " + Math.round(j.probability * 100) + "%<br><small>This is the model's own estimate, not a diagnosis.</small>";
     } catch (err) {
       out.innerHTML = '<span class="err">' + err.message + "</span>";
     } finally { btn.disabled = false; }
@@ -149,11 +131,23 @@ PAGE = """<!DOCTYPE html>
 </html>"""
 
 
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/predict")
+def predict(p: Patient):
+    return run_prediction(p)
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return PAGE
 
 
+# Catch-all routes: whatever path Vercel passes on, the page (GET) and the
+# prediction (POST) are still found. Keep these at the bottom of the file.
 @app.post("/{full_path:path}")
 def predict_any(full_path: str, p: Patient):
     return run_prediction(p)
